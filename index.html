@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinTrack Pro | Secure Ledger</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="manifest" href="manifest.json">
+
+    <style>
+        :root { --accent: #6366f1; --grad: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+        body { background: #f8fafc; font-family: 'Inter', sans-serif; color: #1e293b; }
+        .glass-card { background: white; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.03); border: 1px solid #e2e8f0; }
+        .stat-card { border-radius: 20px; padding: 25px; color: white; }
+        .bank-chip { background: white; border-radius: 16px; padding: 15px; border-left: 5px solid var(--accent); box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 10px; }
+        .nav-pills .nav-link { border-radius: 12px; font-weight: 600; color: #64748b; cursor: pointer; border: none; background: none; }
+        .nav-pills .nav-link.active { background: var(--accent) !important; color: white !important; }
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+        .cat-badge { background: #f1f5f9; padding: 4px 12px; border-radius: 50px; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; }
+        .delete-btn { color: #ef4444; cursor: pointer; font-weight: bold; border: none; background: none; }
+
+        @media print {
+            .no-print, nav, button, .input-group, form, .delete-btn { display: none !important; }
+            .page-section { display: block !important; }
+            .glass-card { border: none; box-shadow: none; }
+            body { background: white; }
+            table { width: 100% !important; border: 1px solid #ddd; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen" style="height:100vh; display:flex; align-items:center; justify-content:center; background:var(--grad);">
+    <div class="glass-card p-5 text-center" style="max-width: 400px;">
+        <h2 class="fw-bold mb-4 text-white">FinTrack Pro</h2>
+        <button class="btn btn-light w-100 py-3 rounded-4 fw-bold" onclick="login()">Continue with Google</button>
+    </div>
+</div>
+
+<div id="app-content" class="container py-4" style="display:none;">
+    <header class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <div class="d-flex align-items-center gap-3">
+            <img id="userImg" src="" style="width:40px; border-radius:12px;">
+            <div><small class="text-muted d-block">Welcome,</small><span id="userName" class="fw-bold">User</span></div>
+        </div>
+        <button class="btn btn-outline-danger btn-sm rounded-3" onclick="logout()">Logout</button>
+    </header>
+
+    <nav class="nav nav-pills mb-4 justify-content-center bg-white p-2 rounded-4 shadow-sm no-print">
+        <a class="nav-link active" id="tab-dash" onclick="showPage('dash')">Summary</a>
+        <a class="nav-link" id="tab-ledger" onclick="showPage('ledger')">Ledger</a>
+        <a class="nav-link" id="tab-settings" onclick="checkSettingsPass()">Settings 🔒</a>
+    </nav>
+
+    <div id="dash" class="page-section active">
+        <div class="row g-3 mb-4 text-white">
+            <div class="col-md-4"><div class="stat-card" style="background:#10b981"><h6>Total Income</h6><h2 id="mInc">₹0</h2></div></div>
+            <div class="col-md-4"><div class="stat-card" style="background:#ef4444"><h6>Total Expense</h6><h2 id="mExp">₹0</h2></div></div>
+            <div class="col-md-4"><div class="stat-card" style="background:var(--accent)"><h6>Net Worth</h6><h2 id="totalNet">₹0</h2></div></div>
+        </div>
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="glass-card p-4 mb-4">
+                    <h5 class="fw-bold mb-3">Spending Chart</h5>
+                    <canvas id="mainChart" style="max-height: 300px;"></canvas>
+                </div>
+                <div class="glass-card p-4">
+                    <h5 class="fw-bold mb-3">Internal Transfer</h5>
+                    <form id="tfForm" class="row g-2">
+                        <div class="col-md-4"><select id="tfFrom" class="form-select" required></select></div>
+                        <div class="col-md-4"><select id="tfTo" class="form-select" required></select></div>
+                        <div class="col-md-4"><input type="number" id="tfAmt" class="form-control" placeholder="Amount" required></div>
+                        <button type="submit" class="btn btn-dark mt-2 w-100">Execute Transfer</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="glass-card p-4 h-100">
+                    <h5 class="fw-bold mb-3">Quick Entry</h5>
+                    <form id="txForm">
+                        <select id="txType" class="form-select mb-2"><option value="Expense">Expense</option><option value="Income">Income</option></select>
+                        <select id="txBank" class="form-select mb-2" required></select>
+                        <select id="txCat" class="form-select mb-2" required></select>
+                        <input type="date" id="txDate" class="form-control mb-2" required>
+                        <input type="text" id="txDesc" class="form-control mb-2" placeholder="Description" required>
+                        <input type="number" id="txAmt" class="form-control mb-3" placeholder="Amount" required>
+                        <button type="submit" class="btn btn-primary w-100">Save</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="ledger" class="page-section">
+        <div class="glass-card p-4">
+            <div class="row g-2 mb-4 no-print align-items-end">
+                <div class="col-md-2"><label class="small fw-bold">Date</label><input type="date" id="fDate" class="form-control" onchange="renderUI()"></div>
+                <div class="col-md-2"><label class="small fw-bold">Month</label><input type="month" id="fMonth" class="form-control" onchange="renderUI()"></div>
+                <div class="col-md-2"><label class="small fw-bold">Category</label><select id="fCat" class="form-select" onchange="renderUI()"></select></div>
+                <div class="col-md-2"><label class="small fw-bold">Account</label><select id="fBank" class="form-select" onchange="renderUI()"></select></div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">Reset</button>
+                    <button class="btn btn-success w-100" onclick="exportCSVByMonth()">Export CSV</button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Account</th><th>Amount</th><th class="no-print">Action</th></tr></thead>
+                    <tbody id="txList"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="settings" class="page-section">
+        <div class="glass-card p-4 mb-4 d-flex justify-content-between align-items-center">
+            <h4 class="fw-bold m-0">Settings Locked</h4>
+            <button class="btn btn-sm btn-outline-secondary" onclick="showPage('dash')">Exit Settings</button>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="glass-card p-4 h-100">
+                    <h5 class="fw-bold mb-3">Manage Banks</h5>
+                    <div class="input-group mb-3">
+                        <input type="text" id="bName" class="form-control" placeholder="Bank Name">
+                        <input type="number" id="bBal" class="form-control" placeholder="Opening Bal">
+                        <button class="btn btn-primary" onclick="addBank()">Add</button>
+                    </div>
+                    <div id="bankView"></div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="glass-card p-4 h-100">
+                    <h5 class="fw-bold mb-3">Manage Categories</h5>
+                    <div class="input-group mb-3">
+                        <input type="text" id="newCat" class="form-control" placeholder="Category Name">
+                        <button class="btn btn-primary" onclick="addCategory()">Add</button>
+                    </div>
+                    <div id="catListView" class="d-flex flex-wrap gap-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, collection, addDoc, deleteDoc, updateDoc, arrayUnion, arrayRemove, query, where, getDocs, writeBatch, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = { apiKey: "AIzaSyDdRnmz-sck2i80gSVurWBBeFLGL6NxhFE", authDomain: "expense-4178d.firebaseapp.com", projectId: "expense-4178d" };
+    const app = initializeApp(firebaseConfig); const auth = getAuth(app); const db = getFirestore(app); const provider = new GoogleAuthProvider();
+
+    let currentUser = null; window.banks = []; window.txs = []; window.cats = [];
+    const SETTINGS_PIN = "1234"; // CHANGE YOUR PIN HERE
+
+    window.login = () => signInWithPopup(auth, provider);
+    window.logout = () => signOut(auth).then(() => location.reload());
+
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            currentUser = user;
+            document.getElementById('userName').innerText = user.displayName;
+            document.getElementById('userImg').src = user.photoURL;
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('app-content').style.display = 'block';
+            syncData();
+        }
+    });
+
+    function syncData() {
+        onSnapshot(doc(db, "users", currentUser.uid), (ds) => {
+            if (ds.exists()) { window.banks = ds.data().banks || []; window.cats = ds.data().cats || []; renderUI(); }
+            else { setDoc(doc(db, "users", currentUser.uid), { banks: [], cats: ['Food', 'Rent', 'Salary'] }); }
+        });
+        onSnapshot(collection(db, "users", currentUser.uid, "transactions"), (qs) => {
+            window.txs = qs.docs.map(d => ({ id: d.id, ...d.data() })); renderUI();
+        });
+    }
+
+    window.checkSettingsPass = () => {
+        const p = prompt("Enter Settings PIN:");
+        if(p === SETTINGS_PIN) showPage('settings');
+        else if(p !== null) alert("Wrong PIN!");
+    };
+
+    window.showPage = (id) => {
+        document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        if(id === 'dash') document.getElementById('tab-dash').classList.add('active');
+        if(id === 'ledger') document.getElementById('tab-ledger').classList.add('active');
+        if(id === 'settings') document.getElementById('tab-settings').classList.add('active');
+    };
+
+    window.addCategory = async () => {
+        const v = document.getElementById('newCat').value.trim();
+        if(v) await updateDoc(doc(db, "users", currentUser.uid), { cats: arrayUnion(v) });
+        document.getElementById('newCat').value = '';
+    };
+
+    window.deleteCategory = async (n) => {
+        if(confirm(`Delete "${n}"?`)) await updateDoc(doc(db, "users", currentUser.uid), { cats: arrayRemove(n) });
+    };
+
+    window.addBank = async () => {
+        const n = document.getElementById('bName').value.trim(), b = parseFloat(document.getElementById('bBal').value) || 0;
+        if(n) await updateDoc(doc(db, "users", currentUser.uid), { banks: arrayUnion({ name: n, opening: b }) });
+        document.getElementById('bName').value = ''; document.getElementById('bBal').value = '';
+    };
+
+    window.deleteBank = async (bankObj) => {
+        if(!confirm(`Delete bank and all its history?`)) return;
+        await updateDoc(doc(db, "users", currentUser.uid), { banks: arrayRemove(bankObj) });
+        const q = query(collection(db, "users", currentUser.uid, "transactions"), where("bank", "==", bankObj.name));
+        const qs = await getDocs(q); const batch = writeBatch(db);
+        qs.forEach(d => batch.delete(d.ref)); await batch.commit();
+    };
+
+    document.getElementById('txForm').onsubmit = async (e) => {
+        e.preventDefault();
+        await addDoc(collection(db, "users", currentUser.uid, "transactions"), {
+            date: document.getElementById('txDate').value, type: document.getElementById('txType').value,
+            amt: parseFloat(document.getElementById('txAmt').value), desc: document.getElementById('txDesc').value,
+            cat: document.getElementById('txCat').value, bank: document.getElementById('txBank').value
+        });
+        e.target.reset(); document.getElementById('txDate').valueAsDate = new Date();
+    };
+
+    document.getElementById('tfForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = document.getElementById('tfFrom').value, t = document.getElementById('tfTo').value, a = parseFloat(document.getElementById('tfAmt').value);
+        if(f === t) return alert("Select different accounts");
+        const date = new Date().toISOString().split('T')[0];
+        const col = collection(db, "users", currentUser.uid, "transactions");
+        await addDoc(col, { date, type: 'Expense', amt: a, desc: `To ${t}`, cat: 'Transfer', bank: f });
+        await addDoc(col, { date, type: 'Income', amt: a, desc: `From ${f}`, cat: 'Transfer', bank: t });
+        e.target.reset();
+    };
+
+    window.deleteTx = async (id) => { if(confirm("Delete?")) await deleteDoc(doc(db, "users", currentUser.uid, "transactions", id)); };
+    window.resetFilters = () => { document.getElementById('fDate').value = ''; document.getElementById('fMonth').value = ''; document.getElementById('fCat').value = ''; document.getElementById('fBank').value = ''; renderUI(); };
+</script>
+
+<script>
+    let myChart = null;
+
+    function renderUI() {
+        if(!window.banks || !window.txs) return;
+        const tList = document.getElementById('txList'), bView = document.getElementById('bankView'), cView = document.getElementById('catListView');
+        const dBank = document.getElementById('txBank'), dCat = document.getElementById('txCat'), fBank = document.getElementById('fBank'), fCat = document.getElementById('fCat');
+        const tfF = document.getElementById('tfFrom'), tfT = document.getElementById('tfTo');
+        
+        const pb = fBank.value, pc = fCat.value;
+        tList.innerHTML = ''; bView.innerHTML = ''; cView.innerHTML = ''; dBank.innerHTML = ''; dCat.innerHTML = '';
+        fBank.innerHTML = '<option value="">All Accounts</option>'; fCat.innerHTML = '<option value="">All Categories</option>';
+        tfF.innerHTML = '<option value="" disabled selected>From</option>'; tfT.innerHTML = '<option value="" disabled selected>To</option>';
+
+        window.cats.sort().forEach(c => {
+            cView.innerHTML += `<div class="cat-badge">${c}<button class="delete-btn" onclick="deleteCategory('${c}')">✕</button></div>`;
+            [dCat, fCat].forEach(el => el.innerHTML += `<option value="${c}">${c}</option>`);
+        });
+
+        let bankMetrics = {};
+        window.banks.forEach(b => { bankMetrics[b.name] = { opening: b.opening, current: b.opening }; });
+        window.txs.forEach(t => { if (bankMetrics[t.bank]) { if (t.type === 'Income') bankMetrics[t.bank].current += t.amt; else bankMetrics[t.bank].current -= t.amt; } });
+
+        let totalNet = 0;
+        window.banks.forEach(b => {
+            const cur = bankMetrics[b.name].current; totalNet += cur;
+            [dBank, fBank, tfF, tfT].forEach(el => el.innerHTML += `<option value="${b.name}">${b.name}</option>`);
+            bView.innerHTML += `<div class="bank-chip d-flex justify-content-between"><div><strong>${b.name}</strong><br><span class="${cur>=0?'text-success':'text-danger'}">₹${cur.toLocaleString()}</span></div><button class="btn btn-sm text-danger" onclick='deleteBank(${JSON.stringify(b)})'>✕</button></div>`;
+        });
+        fBank.value = pb; fCat.value = pc;
+
+        let totalI = 0, totalE = 0, cData = {};
+        const sD = document.getElementById('fDate').value, sM = document.getElementById('fMonth').value;
+
+        window.txs.sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(t => {
+            const isInc = t.type === 'Income';
+            if(isInc) totalI += t.amt; else { totalE += t.amt; cData[t.cat] = (cData[t.cat] || 0) + t.amt; }
+
+            if((!sD || t.date === sD) && (!sM || t.date.startsWith(sM)) && (!fBank.value || t.bank === fBank.value) && (!fCat.value || t.cat === fCat.value)) {
+                tList.innerHTML += `<tr><td>${t.date}</td><td><span class="badge ${isInc?'bg-success':'bg-danger'}">${t.type}</span></td><td>${t.cat}</td><td>${t.desc}</td><td>${t.bank}</td><td class="fw-bold">₹${t.amt}</td><td class="no-print"><button class="btn btn-sm text-danger" onclick="deleteTx('${t.id}')">✕</button></td></tr>`;
+            }
+        });
+
+        document.getElementById('mInc').innerText = `₹${totalI.toLocaleString()}`;
+        document.getElementById('mExp').innerText = `₹${totalE.toLocaleString()}`;
+        document.getElementById('totalNet').innerText = `₹${totalNet.toLocaleString()}`;
+
+        if(myChart) myChart.destroy();
+        myChart = new Chart(document.getElementById('mainChart'), { type: 'doughnut', data: { labels: Object.keys(cData), datasets: [{ data: Object.values(cData), backgroundColor: ['#6366f1', '#10b981', '#ef4444', '#f59e0b', '#3b82f6'] }] }, options: { maintainAspectRatio: false } });
+    }
+
+    window.exportCSVByMonth = () => {
+        const sM = document.getElementById('fMonth').value;
+        const filtered = sM ? window.txs.filter(t => t.date.startsWith(sM)) : window.txs;
+        let rows = [["Date", "Type", "Category", "Description", "Bank", "Amount"]];
+        filtered.forEach(t => rows.push([t.date, t.type, t.cat, t.desc, t.bank, t.amt]));
+        let csv = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
+        let link = document.createElement("a"); link.href = encodeURI(csv); link.download = sM ? `Statement_${sM}.csv` : "Full_Statement.csv"; link.click();
+    };
+    document.getElementById('txDate').valueAsDate = new Date();
+</script>
+</body>
+</html>
